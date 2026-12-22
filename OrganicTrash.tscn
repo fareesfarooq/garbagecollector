@@ -11,6 +11,7 @@ position = Vector2(8, 3)
 script = ExtResource("1_8pfo5")
 
 [node name="OrganicSprite" type="Sprite2D" parent="."]
+texture_filter = 2
 position = Vector2(12, 12)
 texture = ExtResource("2_sjvg6")
 

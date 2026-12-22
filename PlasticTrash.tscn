@@ -10,6 +10,7 @@ size = Vector2(89, 119.5)
 script = ExtResource("1_mkkaj")
 
 [node name="PlasticSprite" type="Sprite2D" parent="."]
+texture_filter = 2
 position = Vector2(-1, 10)
 texture = ExtResource("1_xlorj")
 

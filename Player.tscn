@@ -239,14 +239,18 @@ properties/1/replication_mode = 1
 properties/2/path = NodePath("TrashAnchor:position")
 properties/2/spawn = true
 properties/2/replication_mode = 1
-properties/3/path = NodePath("PickupArea:visible")
+properties/3/path = NodePath("AnimatedSprite2D:animation")
 properties/3/spawn = true
 properties/3/replication_mode = 1
+properties/4/path = NodePath("AnimatedSprite2D:frame")
+properties/4/spawn = true
+properties/4/replication_mode = 1
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_kpjcp"]
 radius = 55.0091
 
 [node name="CharacterBody2D" type="CharacterBody2D"]
+z_index = 1
 scale = Vector2(0.52, 0.52)
 script = ExtResource("1_kpjcp")
 
@@ -278,5 +282,5 @@ shape = SubResource("CircleShape2D_kpjcp")
 collision_mask = 4
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="BinDetectArea"]
-position = Vector2(-3.84615, 38.4615)
+position = Vector2(0, 5)
 shape = SubResource("CircleShape2D_kpjcp")

@@ -1,140 +1,81 @@
 extends Node2D
+
+## Spawns trash on the host and mirrors it to the other player.
+
 @export var paper_trash_scene = preload("res://PaperTrash.tscn")
 @export var plastic_trash_scene = preload("res://PlasticTrash.tscn")
 @export var organic_trash_scene = preload("res://OrganicTrash.tscn")
 @export var restmull_trash_scene = preload("res://restmull_trash.tscn")
 @export var spawn_interval: float = 2.0  # seconds
-@export var max_trash_items: int = 10  # Maximum trash items on screen
-var screen_size = get_viewport_rect().size
-var trash_history = []  # Stores {index, pos, texture_index, trash_id} dictionaries
+@export var max_trash_items: int = 10  # Maximum trash items on the ground or in hand
+## Where trash may appear, below the row of bins and inside the visible map.
+@export var spawn_area := Rect2(50, 180, 1200, 480)
+## Kept free because the scoreboard covers it.
+@export var scoreboard_area := Rect2(820, 0, 340, 200)
+@export var min_distance := 130.0  # Keeps items from piling on top of each other
+
 var trash_scenes = []
 var trash_id_counter = 0  # For unique trash naming
-var active_trash_count = 0  # Track how many trash items are currently active
-var spawn_timer: Timer  # Reference to the spawning timer
+var spawn_timer: Timer
 
 func _ready():
 	trash_scenes = [paper_trash_scene, plastic_trash_scene, organic_trash_scene, restmull_trash_scene]
-
-func start_spawning():
-	randomize()
-	spawn_random_trash()
-	start_timer()
-
-func start_timer():
-	# Remove existing timer if any
-	if spawn_timer:
-		spawn_timer.queue_free()
-	
 	spawn_timer = Timer.new()
 	spawn_timer.wait_time = spawn_interval
-	spawn_timer.one_shot = false
-	spawn_timer.autostart = true
+	spawn_timer.timeout.connect(spawn_random_trash)
 	add_child(spawn_timer)
-	spawn_timer.connect("timeout", Callable(self, "spawn_random_trash"))
-# ADDED: Function to stop spawning trash
+
+func start_spawning():
+	spawn_random_trash()
+	spawn_timer.start()
+
 func stop_spawning():
-	if spawn_timer:
-		spawn_timer.stop()
-		print("Trash spawning stopped")
+	spawn_timer.stop()
 
-# ADDED: Function to reset the spawner for game restart
-func reset_spawner():
-	# Stop current timer
-	stop_spawning()
-	
-	# Reset counters
-	trash_id_counter = 0
-	active_trash_count = 0
-	trash_history.clear()
-	
-	print("TrashSpawner reset")
+## All trash in the game, including items a player is carrying.
+func get_active_trash() -> Array:
+	return get_tree().get_nodes_in_group("Trash").filter(
+		func(trash): return not trash.is_queued_for_deletion())
 
-@rpc("authority")
 func spawn_random_trash():
-	if active_trash_count >= max_trash_items:
-		print("Maximum trash items reached (%d), skipping spawn" % max_trash_items)
+	var active = get_active_trash()
+	if active.size() >= max_trash_items:
 		return
-	
+
 	var scene_index = randi() % trash_scenes.size()
-	var chosen_scene = trash_scenes[scene_index]
-	var temp_instance = chosen_scene.instantiate()
+	var temp_instance = trash_scenes[scene_index].instantiate()
 	var texture_index = randi() % temp_instance.get_texture_size()
-	temp_instance.queue_free()  
-
-	var pos = Vector2(randf_range(0, 1000), randf_range(0, 500))
-
+	temp_instance.free()
 
 	trash_id_counter += 1
-	var trash_id = "Trash" + str(trash_id_counter)
+	rpc("rpc_spawn_trash", scene_index, pick_position(active), texture_index, "Trash" + str(trash_id_counter))
 
-	var instance = chosen_scene.instantiate()
-	instance.name = trash_id 
+func pick_position(active: Array) -> Vector2:
+	var pos := Vector2.ZERO
+	for attempt in 20:
+		pos = spawn_area.position + Vector2(randf(), randf()) * spawn_area.size
+		if scoreboard_area.has_point(pos):
+			continue
+		if active.all(func(trash): return trash.position.distance_to(pos) >= min_distance):
+			break
+	return pos
+
+@rpc("authority", "call_local", "reliable")
+func rpc_spawn_trash(scene_index: int, pos: Vector2, texture_index: int, trash_id: String):
+	var instance = trash_scenes[scene_index].instantiate()
+	instance.name = trash_id
 	instance.position = pos
 	instance.set_texture_index(texture_index)
-	
-	instance.connect("tree_exited", Callable(self, "_on_trash_removed"))
-	
+	instance.set_meta("spawn_args", [scene_index, pos, texture_index, trash_id])
 	get_parent().add_child(instance)
-	
-	active_trash_count += 1
-	print("Spawned trash item. Active count: %d/%d" % [active_trash_count, max_trash_items])
 
-	var trash_data = {
-		"scene_index": scene_index,
-		"pos": pos,
-		"texture_index": texture_index,
-		"trash_id": trash_id
-	}
-	trash_history.append(trash_data)
+## Brings a player who joins mid-game up to date.
+func send_trash_to_peer(peer_id: int):
+	for trash in get_active_trash():
+		var args = trash.get_meta("spawn_args")
+		rpc_id(peer_id, "rpc_spawn_trash", args[0], args[1], args[2], args[3])
 
-	
-	rpc("rpc_spawn_trash", scene_index, [pos.x, pos.y], texture_index, trash_id)
-
-@rpc("call_remote")
-func rpc_spawn_trash(scene_index: int, pos_arr: Array, texture_index: int, trash_id: String):
-	if is_multiplayer_authority():
-		return  
-
-	var pos = Vector2(pos_arr[0], pos_arr[1])
-	var chosen_scene = trash_scenes[scene_index]
-	var instance = chosen_scene.instantiate()
-	instance.name = trash_id  # Set same unique name
-	instance.position = pos
-	instance.set_texture_index(texture_index)
-	
-	
-	instance.connect("tree_exited", Callable(self, "_on_trash_removed"))
-	
-	get_parent().add_child(instance)
-	
-	
-	active_trash_count += 1
-	print("Received trash item. Active count: %d/%d" % [active_trash_count, max_trash_items])
-
-func _on_trash_removed():
-	active_trash_count -= 1
-	print("Trash item removed. Active count: %d/%d" % [active_trash_count, max_trash_items])
-	
-
-	if active_trash_count < 0:
-		active_trash_count = 0
-
-func send_trash_history_to_peer(peer_id):
-	for trash in trash_history:
-		rpc_id(peer_id, "rpc_spawn_trash", trash.scene_index, [trash.pos.x, trash.pos.y], trash.texture_index, trash.trash_id)
-
-func update_trash_count():
-	var actual_count = 0
-	for child in get_parent().get_children():
-		if child.is_in_group("Trash"):
-			actual_count += 1
-	
-	if actual_count != active_trash_count:
-		print("Trash count mismatch! Tracked: %d, Actual: %d. Correcting..." % [active_trash_count, actual_count])
-		active_trash_count = actual_count
-		
-		
-
-
-
-	
+@rpc("authority", "call_local", "reliable")
+func clear_trash():
+	for trash in get_active_trash():
+		trash.queue_free()

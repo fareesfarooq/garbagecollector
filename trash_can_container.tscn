@@ -1,6 +1,5 @@
-[gd_scene load_steps=11 format=3 uid="uid://bht7r0u3quk7b"]
+[gd_scene load_steps=10 format=3 uid="uid://bht7r0u3quk7b"]
 
-[ext_resource type="Script" uid="uid://004nkfvkjhsp" path="res://trash_can_container.gd" id="1_skybd"]
 [ext_resource type="Script" uid="uid://b4o0p16opfkfj" path="res://restmull_area.gd" id="2_a4jdi"]
 [ext_resource type="Texture2D" uid="uid://dbj5i46l5a6bd" path="res://Assets/blackcan.png" id="2_skybd"]
 [ext_resource type="Script" uid="uid://cu4s7d4pggun8" path="res://bio_area.gd" id="4_skybd"]
@@ -14,7 +13,6 @@
 size = Vector2(16.1763, 16.3184)
 
 [node name="TrashCanContainer" type="Node2D"]
-script = ExtResource("1_skybd")
 
 [node name="Restmull" type="Sprite2D" parent="." groups=["Dustbin", "Restmull"]]
 position = Vector2(152.232, 57.7317)

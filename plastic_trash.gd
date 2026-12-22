@@ -1,10 +1,8 @@
 extends Node2D
 
-# Preload all plastic trash textures here (replace paths with your actual files)
 var textures: Array[Texture2D] = [
 	preload("res://Assets/Standard Trash/trash_plastic.png"),
-	preload("res://Assets/Standard Trash/trash_plastic.png"),
-	preload("res://Assets/Standard Trash/trash_plastic.png")
+	preload("res://Assets/Standard Trash/trash_bottle.png")
 ]
 
 @onready var sprite: Sprite2D = $PlasticSprite

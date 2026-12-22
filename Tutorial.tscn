@@ -9,7 +9,7 @@
 script = ExtResource("1_oiqhk")
 
 [node name="Tutorial" type="Sprite2D" parent="."]
-position = Vector2(960, 544)
+position = Vector2(960, 540)
 texture = ExtResource("1_fr6qw")
 
 [node name="Button" type="Button" parent="."]

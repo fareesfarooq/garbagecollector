@@ -10,31 +10,30 @@ layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -1.0
-offset_bottom = -1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme = ExtResource("1_07a1d")
 script = ExtResource("1_5v8ap")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(961, 542)
+position = Vector2(960, 540)
 texture = ExtResource("2_07a1d")
 
 [node name="Sprite2D2" type="Sprite2D" parent="."]
+texture_filter = 4
 position = Vector2(113, 1041)
 scale = Vector2(0.212037, 0.212037)
 texture = ExtResource("3_p8250")
 
 [node name="Label" type="Label" parent="."]
 layout_mode = 0
-offset_left = 1734.0
+offset_left = 1690.0
 offset_top = 1041.0
 offset_right = 1878.0
 offset_bottom = 1069.0
 scale = Vector2(1.31, 1.31)
 theme_override_font_sizes/font_size = 20
-text = "Version 0.1"
+text = "Version 1.0"
 
 [node name="MarginContainer" type="MarginContainer" parent="."]
 layout_mode = 0
@@ -66,7 +65,7 @@ selected = 0
 item_count = 3
 popup/item_0/text = "1920x1080"
 popup/item_0/id = 0
-popup/item_1/text = "1920x720"
+popup/item_1/text = "1280x720"
 popup/item_1/id = 1
 popup/item_2/text = "800x600"
 popup/item_2/id = 2

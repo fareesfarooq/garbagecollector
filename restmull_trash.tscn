@@ -10,6 +10,7 @@ position = Vector2(8, 3)
 script = ExtResource("1_qq14u")
 
 [node name="RestmullSprite" type="Sprite2D" parent="."]
+texture_filter = 2
 position = Vector2(12, 12)
 
 [node name="Area2D" type="Area2D" parent="."]

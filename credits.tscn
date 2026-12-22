@@ -15,11 +15,11 @@ grow_vertical = 2
 script = ExtResource("1_g4wvt")
 
 [node name="Sprite2D" type="Sprite2D" parent="."]
-position = Vector2(958.265, 539.905)
-scale = Vector2(1.001, 0.995)
+position = Vector2(960, 540)
 texture = ExtResource("1_c1t8d")
 
 [node name="Sprite2D2" type="Sprite2D" parent="."]
+texture_filter = 2
 position = Vector2(976, 624)
 scale = Vector2(0.734, 0.719)
 texture = ExtResource("2_g4wvt")
@@ -32,7 +32,7 @@ offset_right = 1875.0
 offset_bottom = 1069.0
 scale = Vector2(1.31, 1.31)
 theme_override_font_sizes/font_size = 20
-text = "Version 0.1"
+text = "Version 1.0"
 
 [node name="Hussain" type="Button" parent="."]
 layout_mode = 0

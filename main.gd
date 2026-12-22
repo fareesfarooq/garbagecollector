@@ -1,209 +1,174 @@
 extends Node2D
 
-@onready var multiplayer_ui = $UI/Multiplayer
-@onready var score_sound = $ScoreSound
 const PLAYER = preload("res://Player.tscn")
-var player_instance = PLAYER.instantiate()
-var peer = ENetMultiplayerPeer.new()
-var score1_label
-var score2_label
-var victory_ui  
-var ip_text 	
-var player_scores = {} 
-var game_ended = false  
-const WINNING_SCORE = 20 
+const PORT = 25565
+const WINNING_SCORE = 20
+
+var player_scores = {}
+var game_ended = false
+
+@onready var multiplayer_ui = $UI/Multiplayer
+@onready var ip_text = $UI/Multiplayer/VBoxContainer/LineEdit
+@onready var host_button = $UI/Multiplayer/VBoxContainer/Host
+@onready var join_button = $UI/Multiplayer/VBoxContainer/Join
+@onready var status_label = $UI/Multiplayer/VBoxContainer/Status
+@onready var score1_label = $UI/ScoreUI/Score1
+@onready var score2_label = $UI/ScoreUI/Score2
+@onready var victory_ui = $UI/VictoryScreen
+@onready var victory_label = $UI/VictoryScreen/VBoxContainer/Winner
+@onready var play_again_button = $UI/VictoryScreen/VBoxContainer/PlayAgain
+@onready var score_sound = $ScoreSound
 
 func _ready():
-	
-	score1_label = $UI/ScoreUI/Score1
-	score2_label = $UI/ScoreUI/Score2
-	victory_ui = $UI/VictoryScreen
-	ip_text = $UI/Multiplayer/VBoxContainer/LineEdit
+	victory_ui.hide()
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_menu_pressed)
+	update_score_display()
 
-	
-	score2_label.visible = false
-	if victory_ui:
-		victory_ui.visible = false
-	else:
-		print("Warning: VictoryScreen not found at $UI/VictoryScreen")
-	
-	print("Score labels found - Score1: %s, Score2: %s" % [score1_label != null, score2_label != null])
-	if score1_label:
-		print("Score1 label initial text: '%s'" % score1_label.text)
-	if score2_label:
-		print("Score2 label initial text: '%s'" % score2_label.text)
-	
+func _exit_tree():
+	# Free the port, otherwise hosting a second time fails
+	if multiplayer.multiplayer_peer:
+		multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer = null
+
+func _unhandled_input(event):
+	if event.is_action_pressed("ui_cancel"):
+		_on_menu_pressed()
+
+func _on_menu_pressed():
+	get_tree().change_scene_to_file.call_deferred("res://menu.tscn")
+
 func _on_host_pressed():
-	peer.create_server(25565)
+	var peer = ENetMultiplayerPeer.new()
+	# One other player can join
+	if peer.create_server(PORT, 1) != OK:
+		status_label.text = "Could not host, is a game already running?"
+		return
 	multiplayer.multiplayer_peer = peer
-	
-	multiplayer.peer_connected.connect(
-		func(pid):
-			print("Peer " + str(pid) + " has joined the game!")
-			add_player(pid)
-			$TrashSpawner.send_trash_history_to_peer(pid)
-			send_scores_to_peer(pid)
-			if player_scores.size() >= 2:
-				score2_label.visible = true
-	)
-	
-	multiplayer.peer_disconnected.connect(
-		func(pid):
-			print("Peer " + str(pid) + " has left the game!")
-			remove_player(pid)
-
-			if player_scores.size() <= 1:
-				score2_label.visible = false
-	)
-	add_player(multiplayer.get_unique_id())
 	multiplayer_ui.hide()
-	$TrashSpawner.set_multiplayer_authority(1)
-	if multiplayer.get_unique_id() == 1:
-		$TrashSpawner.start_spawning()
+	add_player(1)
+	$TrashSpawner.start_spawning()
 
 func _on_join_pressed():
-	peer.create_client(str(ip_text.text), 25565)
+	var address = ip_text.text.strip_edges()
+	if address == "":
+		address = "127.0.0.1"
+	var peer = ENetMultiplayerPeer.new()
+	if peer.create_client(address, PORT) != OK:
+		status_label.text = "That is not a valid address"
+		return
 	multiplayer.multiplayer_peer = peer
-	
-	multiplayer.connected_to_server.connect(
-		func():
-			print("Connected to server!")
-			multiplayer_ui.hide()
-	)
+	status_label.text = "Connecting..."
+	set_lobby_enabled(false)
+
+func set_lobby_enabled(enabled: bool):
+	host_button.disabled = !enabled
+	join_button.disabled = !enabled
+	ip_text.editable = enabled
+
+func _on_connected_to_server():
+	multiplayer_ui.hide()
+
+func _on_connection_failed():
+	multiplayer.multiplayer_peer = null
+	status_label.text = "Could not reach the host"
+	set_lobby_enabled(true)
+
+func _on_peer_connected(pid):
+	if !multiplayer.is_server():
+		return
+	$TrashSpawner.send_trash_to_peer(pid)
+	var host = get_node("1")
+	if host.held_trash:
+		host.rpc_id(pid, "sync_pickup_trash", str(host.held_trash.name))
+	add_player(pid)
+	if game_ended:
+		rpc_id(pid, "show_victory_screen", get_leader())
+
+func _on_peer_disconnected(pid):
+	if multiplayer.is_server():
+		remove_player(pid)
 
 func add_player(pid):
 	var player = PLAYER.instantiate()
 	player.name = str(pid)
 	add_child(player)
-
 	player_scores[pid] = 0
-	update_score_display()
+	rpc("sync_scores", player_scores)
 
 func remove_player(pid):
 	var player = get_node_or_null(str(pid))
 	if player:
 		player.queue_free()
-	
-	if pid in player_scores:
-		player_scores.erase(pid)
-	
+	player_scores.erase(pid)
+	rpc("sync_scores", player_scores)
+
+## Host only: every score change goes through here.
+func add_points(pid: int, points: int):
+	player_scores[pid] += points
+	rpc("sync_scores", player_scores)
+	if points > 0:
+		rpc("play_score_sound")
+	if player_scores[pid] >= WINNING_SCORE:
+		$TrashSpawner.stop_spawning()
+		rpc("show_victory_screen", pid)
+
+@rpc("authority", "call_local", "reliable")
+func sync_scores(scores: Dictionary):
+	player_scores = scores.duplicate()
 	update_score_display()
 
-func update_player_score(player_id: int, new_score: int):
-	player_scores[player_id] = new_score
-	update_score_display()
-
-@rpc("authority", "call_local", "reliable") 
-
-func sync_score_update(player_id: int, new_score: int):
-	if not player_id in player_scores:
-		player_scores[player_id] = 0
-	
-	var old_score = player_scores[player_id]
-	player_scores[player_id] = new_score
-	
-	# Play sound if score increased
-	if new_score > old_score:
-		score_sound.play()
-	
-	print("Score updated for player %d: %d (Total players: %d)" % [player_id, new_score, player_scores.size()])
-	update_score_display()
-	check_victory_condition()
-	
-
-	
-
-@rpc("any_peer", "call_remote", "reliable")
-func request_score_update(player_id: int, new_score: int):
-	if multiplayer.is_server():
-		print("Server received score update request for player %d: %d" % [player_id, new_score])
-		rpc("sync_score_update", player_id, new_score)
-
-func send_scores_to_peer(peer_id: int):
-	for player_id in player_scores.keys():
-		rpc_id(peer_id, "sync_score_update", player_id, player_scores[player_id])
-
-@rpc("authority", "call_remote", "reliable")
-func receive_score_state(scores_dict: Dictionary):
-	player_scores = scores_dict.duplicate()
-	update_score_display()
-
-func check_victory_condition():
-	if game_ended:
-		return 
-	
-	for player_id in player_scores.keys():
-		if player_scores[player_id] >= WINNING_SCORE:
-			rpc("show_victory_screen", player_id)
-			return
+@rpc("authority", "call_local", "reliable")
+func play_score_sound():
+	score_sound.play()
 
 @rpc("authority", "call_local", "reliable")
 func show_victory_screen(winning_player_id: int):
 	game_ended = true
-	
-	$TrashSpawner.stop_spawning()
-	if victory_ui:
-		victory_ui.visible = true
-	
-	
-	print("Victory! Player %d wins with %d points!" % [winning_player_id, player_scores[winning_player_id]])
+	if player_scores.size() < 2:
+		victory_label.text = "You win!"
+	else:
+		victory_label.text = "Player %d wins!" % get_player_number(winning_player_id)
+	play_again_button.visible = multiplayer.is_server()
+	victory_ui.show()
 
+func _on_play_again_pressed():
+	$TrashSpawner.rpc("clear_trash")
+	for pid in player_scores:
+		player_scores[pid] = 0
+	rpc("restart_game")
+	rpc("sync_scores", player_scores)
+	$TrashSpawner.start_spawning()
+
+@rpc("authority", "call_local", "reliable")
+func restart_game():
+	game_ended = false
+	victory_ui.hide()
+	for pid in player_scores:
+		var player = get_node_or_null(str(pid))
+		if player:
+			player.held_trash = null
+
+func get_leader() -> int:
+	var leader = 1
+	for pid in player_scores:
+		if player_scores[pid] > player_scores[leader]:
+			leader = pid
+	return leader
+
+# The host always has id 1 and is therefore player 1.
 func get_player_number(player_id: int) -> int:
-	var player_ids = player_scores.keys()
-	player_ids.sort()
-	
-	for i in range(player_ids.size()):
-		if player_ids[i] == player_id:
-			return i + 1
-	
-	return 1
-
-	
-	for child in get_children():
-		if child.is_in_group("Trash"):
-			child.queue_free()
-	
-	$TrashSpawner.reset_spawner()
-	
-	if victory_ui:
-		victory_ui.visible = false
-	
-	
-	update_score_display()
-	
-	if multiplayer.is_server():
-		$TrashSpawner.start_spawning()
-
-
+	return 1 if player_id == 1 else 2
 
 func update_score_display():
 	var player_ids = player_scores.keys()
 	player_ids.sort()
-	
-	print("Updating score display. Player IDs: %s, Scores: %s" % [player_ids, player_scores])
-	
-	if score1_label == null:
-		print("ERROR: score1_label is null!")
-		return
-	if score2_label == null:
-		print("ERROR: score2_label is null!")
-		return
-	
-	if player_ids.size() >= 1:
-		var first_player_id = player_ids[0]
-		var new_text = str(player_scores[first_player_id])
-		score1_label.text = new_text
-		score1_label.visible = true
-		print("Score1 label updated: %s (visible: %s)" % [new_text, score1_label.visible])
-	else:
-		score1_label.visible = false
-	
-	if player_ids.size() >= 2:
-		var second_player_id = player_ids[1]
-		var new_text = str(player_scores[second_player_id])
-		score2_label.text = new_text
-		score2_label.visible = true
-		print("Score2 label updated: %s (visible: %s)" % [new_text, score2_label.visible])
-	else:
-		score2_label.visible = false
-		print("Score2 label hidden")
+	score1_label.visible = player_ids.size() >= 1
+	score2_label.visible = player_ids.size() >= 2
+	if score1_label.visible:
+		score1_label.text = str(player_scores[player_ids[0]])
+	if score2_label.visible:
+		score2_label.text = str(player_scores[player_ids[1]])

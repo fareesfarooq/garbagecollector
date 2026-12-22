@@ -4,7 +4,8 @@ var textures: Array[Texture2D] = [
 	preload("res://Assets/Standard Trash/trash_apple.png"),
 	preload("res://Assets/Standard Trash/trash_bone.png"),
 	preload("res://Assets/Standard Trash/trash_chese.png"),
-	preload("res://Assets/Standard Trash/trash_bread.png")
+	preload("res://Assets/Standard Trash/trash_bread.png"),
+	preload("res://Assets/Standard Trash/trash_leaf.png")
 ]
 @onready var sprite = $OrganicSprite
 
