@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 [autoload]
 
 Bgm="*res://bgm.tscn"
+Fade="*res://Scripts/fade.gd"
 MultiplayerManager="*res://MultiplayerManager.gd"
 
 [display]

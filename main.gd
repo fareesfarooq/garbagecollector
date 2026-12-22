@@ -3,6 +3,7 @@ extends Node2D
 const PLAYER = preload("res://Player.tscn")
 const PORT = 25565
 const WINNING_SCORE = 20
+const BIN_NAMES = {"restmull": "black", "plastic": "yellow", "organic": "green", "paper": "blue"}
 
 var player_scores = {}
 var game_ended = false
@@ -18,9 +19,16 @@ var game_ended = false
 @onready var victory_label = $UI/VictoryScreen/VBoxContainer/Winner
 @onready var play_again_button = $UI/VictoryScreen/VBoxContainer/PlayAgain
 @onready var score_sound = $ScoreSound
+@onready var toast = $UI/Toast
+@onready var address_label = $UI/Address
+@onready var confetti = $UI/Confetti
+
+var toast_tween: Tween
 
 func _ready():
 	victory_ui.hide()
+	toast.modulate.a = 0.0
+	address_label.hide()
 	multiplayer.peer_connected.connect(_on_peer_connected)
 	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
 	multiplayer.connected_to_server.connect(_on_connected_to_server)
@@ -32,14 +40,14 @@ func _exit_tree():
 	# Free the port, otherwise hosting a second time fails
 	if multiplayer.multiplayer_peer:
 		multiplayer.multiplayer_peer.close()
-	multiplayer.multiplayer_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 
 func _unhandled_input(event):
 	if event.is_action_pressed("ui_cancel"):
 		_on_menu_pressed()
 
 func _on_menu_pressed():
-	get_tree().change_scene_to_file.call_deferred("res://menu.tscn")
+	Fade.to("res://menu.tscn")
 
 func _on_host_pressed():
 	var peer = ENetMultiplayerPeer.new()
@@ -50,6 +58,8 @@ func _on_host_pressed():
 	multiplayer.multiplayer_peer = peer
 	multiplayer_ui.hide()
 	add_player(1)
+	var address = get_local_address()
+	address_label.text = "A friend can join: " + address if address else ""
 	$TrashSpawner.start_spawning()
 
 func _on_join_pressed():
@@ -64,6 +74,15 @@ func _on_join_pressed():
 	status_label.text = "Connecting..."
 	set_lobby_enabled(false)
 
+## The address the other player has to type in.
+func get_local_address() -> String:
+	for address in IP.get_local_addresses():
+		if address.begins_with("192.168.") or address.begins_with("10."):
+			return address
+		if address.begins_with("172.") and int(address.get_slice(".", 1)) in range(16, 32):
+			return address
+	return ""
+
 func set_lobby_enabled(enabled: bool):
 	host_button.disabled = !enabled
 	join_button.disabled = !enabled
@@ -73,7 +92,7 @@ func _on_connected_to_server():
 	multiplayer_ui.hide()
 
 func _on_connection_failed():
-	multiplayer.multiplayer_peer = null
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	status_label.text = "Could not reach the host"
 	set_lobby_enabled(true)
 
@@ -121,6 +140,25 @@ func sync_scores(scores: Dictionary):
 	player_scores = scores.duplicate()
 	update_score_display()
 
+## Shows everyone what happened at a bin, and tells the player where a wrongly
+## sorted item belongs.
+@rpc("any_peer", "call_local", "reliable")
+func show_drop(pid: int, bin_type: String, correct: bool, item_name: String, trash_type: String):
+	if multiplayer.get_remote_sender_id() != 1:
+		return
+	$TrashCanContainer.react(bin_type, correct)
+	if not correct and pid == multiplayer.get_unique_id():
+		show_toast("%s goes in the %s bin" % [item_name, BIN_NAMES[trash_type]])
+
+func show_toast(text: String):
+	toast.text = text
+	if toast_tween:
+		toast_tween.kill()
+	toast_tween = create_tween()
+	toast_tween.tween_property(toast, "modulate:a", 1.0, 0.15)
+	toast_tween.tween_interval(2.5)
+	toast_tween.tween_property(toast, "modulate:a", 0.0, 0.4)
+
 @rpc("authority", "call_local", "reliable")
 func play_score_sound():
 	score_sound.play()
@@ -134,6 +172,10 @@ func show_victory_screen(winning_player_id: int):
 		victory_label.text = "Player %d wins!" % get_player_number(winning_player_id)
 	play_again_button.visible = multiplayer.is_server()
 	victory_ui.show()
+	victory_ui.pivot_offset = victory_ui.size / 2
+	victory_ui.scale = Vector2.ONE * 0.6
+	create_tween().tween_property(victory_ui, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	confetti.restart()
 
 func _on_play_again_pressed():
 	$TrashSpawner.rpc("clear_trash")
@@ -168,7 +210,16 @@ func update_score_display():
 	player_ids.sort()
 	score1_label.visible = player_ids.size() >= 1
 	score2_label.visible = player_ids.size() >= 2
+	address_label.visible = multiplayer.is_server() and player_ids.size() == 1
 	if score1_label.visible:
-		score1_label.text = str(player_scores[player_ids[0]])
+		set_score(score1_label, player_scores[player_ids[0]])
 	if score2_label.visible:
-		score2_label.text = str(player_scores[player_ids[1]])
+		set_score(score2_label, player_scores[player_ids[1]])
+
+func set_score(label: Label, score: int):
+	if label.text == str(score):
+		return
+	label.text = str(score)
+	label.pivot_offset = label.size / 2
+	label.scale = Vector2.ONE * 1.35
+	create_tween().tween_property(label, "scale", Vector2.ONE, 0.25)

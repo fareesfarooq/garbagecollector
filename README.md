@@ -28,12 +28,12 @@ A small LAN game about sorting waste, made with Godot 4.4. Pick up the trash, ca
 | Blue | Paper: box, cup |
 | Black | Residual waste: garbage bag |
 
-Correct bin: +1 point. Wrong bin: -1 point.
+Correct bin: +1 point. Wrong bin: -1 point, and the game tells you where the item belongs. Player 1 wears orange, player 2 wears blue.
 
 ### Playing together
 
 - **Alone:** press Start, then Host.
-- **Two players:** one player presses Host. The other enters the host's local IP address and presses Join. Both computers must be on the same network, and the host's firewall must allow UDP port 25565.
+- **Two players:** one player presses Host. The host's IP address appears at the bottom of the screen. The other player enters it and presses Join. Both computers must be on the same network, and the host's firewall must allow UDP port 25565.
 
 ## Team Orion
 

@@ -5,6 +5,13 @@
 [ext_resource type="Texture2D" uid="uid://c282et7sdmvaf" path="res://Assets/bg.png" id="2_07a1d"]
 [ext_resource type="Texture2D" uid="uid://b8dbljs7s4tef" path="res://Assets/orion.png" id="3_p8250"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.1, 0.13, 0.2, 0.75)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
 [node name="Options" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -35,12 +42,20 @@ scale = Vector2(1.31, 1.31)
 theme_override_font_sizes/font_size = 20
 text = "Version 1.0"
 
+[node name="Panel" type="Panel" parent="."]
+layout_mode = 0
+offset_left = 660.0
+offset_top = 390.0
+offset_right = 1275.0
+offset_bottom = 950.0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
 [node name="MarginContainer" type="MarginContainer" parent="."]
 layout_mode = 0
 offset_left = 711.43
-offset_top = 305.0
+offset_top = 425.0
 offset_right = 893.43
-offset_bottom = 485.0
+offset_bottom = 605.0
 scale = Vector2(2.81, 2.97)
 
 [node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer"]
@@ -62,13 +77,15 @@ step = 0.001
 [node name="Resolution" type="OptionButton" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 selected = 0
-item_count = 3
+item_count = 4
 popup/item_0/text = "1920x1080"
 popup/item_0/id = 0
 popup/item_1/text = "1280x720"
 popup/item_1/id = 1
 popup/item_2/text = "800x600"
 popup/item_2/id = 2
+popup/item_3/text = "Fullscreen"
+popup/item_3/id = 3
 
 [node name="Quit" type="Button" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
